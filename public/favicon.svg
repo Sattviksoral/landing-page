@@ -1,0 +1,15 @@
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    path { fill: black; }
+    @media (prefers-color-scheme: dark) { path { fill: white; } }
+  </style>
+  <defs>
+    <mask id="prime-cut">
+      <rect width="200" height="200" fill="white" />
+      <line x1="0" y1="185.5" x2="200" y2="65.5" stroke="black" stroke-width="20" />
+    </mask>
+  </defs>
+  <g mask="url(#prime-cut)">
+    <path d="M 40 40 H 100 A 45 45 0 0 1 145 85 A 45 45 0 0 1 100 130 H 70 V 180 H 40 Z M 70 70 V 100 H 100 A 15 15 0 0 0 115 85 A 15 15 0 0 0 100 70 Z" />
+  </g>
+</svg>
