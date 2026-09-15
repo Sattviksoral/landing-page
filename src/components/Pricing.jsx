@@ -1,8 +1,63 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useReducedMotion } from 'motion/react';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export default function Pricing({ expanded = false }) {
+  const containerRef = useRef(null);
+  const cardsRef = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (prefersReducedMotion || !containerRef.current || !cardsRef.current) return;
+    
+    let mm = gsap.matchMedia();
+
+    mm.add("all", () => {
+      const cards = gsap.utils.toArray('.pricing-card', cardsRef.current);
+      
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: "top 75%",
+          toggleActions: "play none none reverse"
+        }
+      });
+
+      // Structural reveal of the cards
+      tl.fromTo(cards, 
+        { y: 30, opacity: 0, scale: 0.98 },
+        { y: 0, opacity: 1, scale: 1, duration: 0.8, stagger: 0.15, ease: "power3.out" }
+      );
+
+      // Animate contents within each card progressively
+      cards.forEach((card) => {
+        const price = card.querySelector('.pricing-price');
+        const features = card.querySelectorAll('.pricing-feat');
+        
+        tl.fromTo(price,
+          { opacity: 0, x: -10 },
+          { opacity: 1, x: 0, duration: 0.5, ease: "power2.out" },
+          `-=${0.7}`
+        );
+
+        if (features.length > 0) {
+          tl.fromTo(features,
+            { opacity: 0, y: 10 },
+            { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: "power2.out" },
+            `-=${0.5}`
+          );
+        }
+      });
+    });
+
+    return () => mm.revert();
+  }, [prefersReducedMotion]);
+
   const plans = [
     {
       name: "Starter Package",
@@ -76,6 +131,7 @@ export default function Pricing({ expanded = false }) {
   return (
     <section 
       id="pricing" 
+      ref={containerRef}
       className={`py-24 md:py-32 px-4 md:px-8 max-w-7xl mx-auto ${expanded ? '' : 'border-t border-white/5'} relative`}
     >
       <div className="text-center max-w-2xl mx-auto mb-24 space-y-4">
@@ -92,11 +148,11 @@ export default function Pricing({ expanded = false }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto mb-24">
+      <div ref={cardsRef} className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch max-w-6xl mx-auto mb-24">
         {plans.map((plan, idx) => (
           <div 
             key={idx} 
-            className={`glass-panel rounded-3xl p-8 flex flex-col justify-between transition-all duration-500 glow-card text-left relative ${
+            className={`pricing-card glass-panel rounded-3xl p-8 flex flex-col justify-between transition-all duration-500 glow-card text-left relative ${
               plan.highlight 
                 ? 'border-indigo-500/30 bg-[#0E1325]/80 scale-102 lg:-translate-y-2 shadow-[0_15px_40px_rgba(99,102,241,0.15)]' 
                 : 'border-white/5 hover:border-white/10'
@@ -117,14 +173,14 @@ export default function Pricing({ expanded = false }) {
               </p>
               
               <div className="flex items-baseline mb-8">
-                <span className="text-2xl md:text-3xl font-display font-bold text-white">
+                <span className="pricing-price text-2xl md:text-3xl font-display font-bold text-white">
                   {plan.price}
                 </span>
               </div>
 
               <div className="space-y-4 border-t border-white/5 pt-6">
                 {plan.features.map((feat, fidx) => (
-                  <div key={fidx} className="flex items-start gap-3">
+                  <div key={fidx} className="pricing-feat flex items-start gap-3">
                     <Check size={16} className="text-emerald-400 mt-0.5 flex-shrink-0" />
                     <span className="text-xs md:text-sm text-gray-300 font-light leading-relaxed">
                       {feat}

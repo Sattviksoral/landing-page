@@ -1,6 +1,10 @@
-import React from 'react';
-import { Cpu, GraduationCap, Zap, Award, Target, Users } from 'lucide-react';
+import React, { useRef, useEffect } from 'react';
+import { Cpu, Zap, Target, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export default function About({ expanded = false }) {
   const values = [
@@ -26,14 +30,135 @@ export default function About({ expanded = false }) {
     }
   ];
 
+  const containerRef = useRef(null);
+  const founderRef = useRef(null);
+  const contentRef = useRef(null);
+  const cardsRef = useRef(null);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion || !containerRef.current) return;
+
+    let mm = gsap.matchMedia();
+
+    mm.add("all", () => {
+      // 1. Founder Vision Animation (if present)
+      if (founderRef.current) {
+        const fTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: founderRef.current,
+            start: "top 80%",
+            toggleActions: "play none none reverse"
+          }
+        });
+        
+        const fImage = founderRef.current.querySelector('.founder-image');
+        const fContent = founderRef.current.querySelectorAll('.founder-content > *');
+
+        if (fImage) {
+          gsap.set(fImage, { opacity: 0, y: 30, scale: 0.95 });
+          fTl.to(fImage, { opacity: 1, y: 0, scale: 1, duration: 1, ease: "power3.out" });
+        }
+        
+        if (fContent.length > 0) {
+          gsap.set(fContent, { opacity: 0, y: 15 });
+          fTl.to(fContent, { opacity: 1, y: 0, duration: 0.8, stagger: 0.1, ease: "power2.out" }, "-=0.6");
+        }
+      }
+
+      // 2. Engineering Structure & Cards Animation
+      if (contentRef.current && cardsRef.current) {
+        const cTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: contentRef.current,
+            start: "top 85%",
+            toggleActions: "play none none reverse"
+          }
+        });
+
+        const textEls = contentRef.current.children;
+        const cards = cardsRef.current.children;
+
+        gsap.set(textEls, { opacity: 0, y: 20 });
+        gsap.set(cards, { opacity: 0, y: 30 });
+
+        cTl.to(textEls, {
+          opacity: 1,
+          y: 0,
+          duration: 0.8,
+          stagger: 0.1,
+          ease: "power2.out"
+        })
+        .to(cards, {
+          opacity: 1,
+          y: 0,
+          duration: 0.6,
+          stagger: 0.1,
+          ease: "power2.out"
+        }, "-=0.4");
+      }
+    });
+
+    return () => mm.revert();
+  }, [expanded]);
+
   return (
     <section 
-      id="about" 
+      id="about"
+      ref={containerRef}
       className={`py-24 md:py-32 px-4 md:px-8 max-w-7xl mx-auto ${expanded ? '' : 'border-t border-white/5'} relative`}
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start mb-24">
+      {/* Founder's Vision (First on About Page) */}
+      {expanded && (
+        <div ref={founderRef} className="mb-24 pb-24 border-b border-white/5 grid grid-cols-1 md:grid-cols-12 gap-12 items-center">
+          <div className="md:col-span-5 relative founder-image">
+            <div className="aspect-[4/5] rounded-3xl overflow-hidden glass-panel border border-white/10 p-2 shadow-2xl">
+              <div className="w-full h-full bg-slate-900 rounded-2xl relative overflow-hidden flex items-center justify-center group">
+                 <img 
+                    src="/sattvik.jpg" 
+                    alt="Sattvik Soral, Founder of Prime Digital" 
+                    className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500 grayscale hover:grayscale-0"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                 />
+                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-60" />
+                 <div className="absolute bottom-6 left-6 text-left">
+                    <div className="text-white font-display font-bold text-xl">Sattvik Soral</div>
+                    <div className="text-indigo-400 font-mono text-xs uppercase tracking-wider">Founder & Lead Engineer</div>
+                 </div>
+              </div>
+            </div>
+            
+            {/* Decorative background element */}
+            <div className="absolute -inset-4 bg-indigo-500/10 rounded-full blur-3xl -z-10" />
+          </div>
+
+          <div className="md:col-span-7 space-y-6 text-left founder-content">
+            <h3 className="text-2xl md:text-4xl font-display font-bold text-white">
+              The Founder's Vision
+            </h3>
+            <p className="text-gray-400 leading-relaxed font-light text-base">
+              Prime Digital was founded by Sattvik Soral with a singular mission: to bring engineering rigor and architectural precision to modern web development.
+            </p>
+            <p className="text-gray-400 leading-relaxed font-light text-base">
+              With a background in Mechanical Engineering, Sattvik applies analytical, structured problem-solving to digital systems. The philosophy is simple—build fast, build clean, and build for business growth.
+            </p>
+            <div className="p-6 rounded-2xl bg-indigo-950/20 border border-indigo-500/10 mt-6 relative overflow-hidden">
+               <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500" />
+               <h4 className="text-white font-semibold mb-2">AI-Assisted Development</h4>
+               <p className="text-sm text-gray-400 font-light leading-relaxed">
+                 We leverage advanced AI tooling to accelerate the development lifecycle. By automating boilerplate and rapidly prototyping logic, we pass the speed and cost benefits directly to our clients without ever compromising on code quality or architecture.
+               </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Engineering Structure */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
         {/* Title & Introduction */}
-        <div className="lg:col-span-5 text-left space-y-6">
+        <div ref={contentRef} className="lg:col-span-5 text-left space-y-6">
           {!expanded && (
             <div className="text-indigo-400 text-sm font-semibold uppercase tracking-widest font-mono">
               01 / About Us
@@ -59,7 +184,7 @@ export default function About({ expanded = false }) {
         </div>
 
         {/* Feature Cards Grid */}
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
+        <div ref={cardsRef} className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
           {values.map((card, index) => (
             <div 
               key={index} 
@@ -78,53 +203,6 @@ export default function About({ expanded = false }) {
           ))}
         </div>
       </div>
-
-      {expanded && (
-        <div className="mt-24 pt-24 border-t border-white/5 grid grid-cols-1 md:grid-cols-12 gap-12 items-center">
-          <div className="md:col-span-5 relative">
-            <div className="aspect-[4/5] rounded-3xl overflow-hidden glass-panel border border-white/10 p-2 shadow-2xl">
-              <div className="w-full h-full bg-slate-900 rounded-2xl relative overflow-hidden flex items-center justify-center group">
-                 {/* This would be the actual image in production */}
-                 <img 
-                    src="/profile.jpg" 
-                    alt="Sattvik Soral, Founder of Prime Digital" 
-                    className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500 grayscale hover:grayscale-0"
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                    }}
-                 />
-                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-60" />
-                 <div className="absolute bottom-6 left-6 text-left">
-                    <div className="text-white font-display font-bold text-xl">Sattvik Soral</div>
-                    <div className="text-indigo-400 font-mono text-xs uppercase tracking-wider">Founder & Lead Engineer</div>
-                 </div>
-              </div>
-            </div>
-            
-            {/* Decorative background element */}
-            <div className="absolute -inset-4 bg-indigo-500/10 rounded-full blur-3xl -z-10" />
-          </div>
-
-          <div className="md:col-span-7 space-y-6 text-left">
-            <h3 className="text-2xl md:text-4xl font-display font-bold text-white mb-6">
-              The Founder's Vision
-            </h3>
-            <p className="text-gray-400 leading-relaxed font-light text-base">
-              Prime Digital was founded by Sattvik Soral with a singular mission: to bring engineering rigor and architectural precision to modern web development.
-            </p>
-            <p className="text-gray-400 leading-relaxed font-light text-base">
-              With a background in Mechanical Engineering, Sattvik applies analytical, structured problem-solving to digital systems. The philosophy is simple—build fast, build clean, and build for business growth.
-            </p>
-            <div className="p-6 rounded-2xl bg-indigo-950/20 border border-indigo-500/10 mt-6 relative overflow-hidden">
-               <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500" />
-               <h4 className="text-white font-semibold mb-2">AI-Assisted Development</h4>
-               <p className="text-sm text-gray-400 font-light leading-relaxed">
-                 We leverage advanced AI tooling to accelerate the development lifecycle. By automating boilerplate and rapidly prototyping logic, we pass the speed and cost benefits directly to our clients without ever compromising on code quality or architecture.
-               </p>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

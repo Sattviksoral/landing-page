@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import Hero from '../components/Hero';
-import Projects from '../components/Projects';
 import WhyMe from '../components/WhyMe';
+import Projects from '../components/Projects';
 
 export default function Home() {
   useEffect(() => {
@@ -16,7 +16,7 @@ export default function Home() {
     <div className="flex flex-col w-full">
       <Hero />
       <WhyMe />
-      <Projects limit={2} /> {/* We can pass a limit to only show featured projects on home */}
+      <Projects limit={2} />
     </div>
   );
 }

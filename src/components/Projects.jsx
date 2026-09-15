@@ -1,8 +1,13 @@
-import React from 'react';
-import { ExternalLink, Sparkles, FileText } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import React, { useRef, useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
-export default function Projects({ expanded = false, limit }) {
+gsap.registerPlugin(ScrollTrigger);
+
+export default function Projects({ expanded = false, limit, horizontal = false }) {
   const allProjects = [
     {
       id: "dentowell",
@@ -58,148 +63,336 @@ export default function Projects({ expanded = false, limit }) {
     }
   ];
 
-  const displayLimit = limit || (expanded ? allProjects.length : 1);
+  const displayLimit = limit || (expanded ? allProjects.length : allProjects.length);
   const displayedProjects = allProjects.slice(0, displayLimit);
+
+  const wrapRef = useRef(null);
+  const trackRef = useRef(null);
+  const introRef = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+  const navigate = useNavigate();
+
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    if (prefersReducedMotion || !wrapRef.current || !trackRef.current) return;
+
+    let mm = gsap.matchMedia();
+
+    // 1. HORIZONTAL SCROLL (Desktop & Tablet)
+    if (horizontal) {
+      mm.add("(min-width: 769px)", () => {
+        const getDistance = () => trackRef.current ? (trackRef.current.scrollWidth - window.innerWidth) : 0;
+        
+        gsap.to(trackRef.current, {
+          x: () => -getDistance(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: wrapRef.current,
+            start: "top top",
+            end: () => `+=${getDistance()}`,
+            pin: true,
+            scrub: 1,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const totalSlides = displayedProjects.length + 2;
+              const newIndex = Math.min(
+                Math.floor(self.progress * totalSlides),
+                totalSlides - 1
+              );
+              setActiveIndex(newIndex);
+            }
+          },
+        });
+
+        // Entrance choreography for the horizontal view intro
+        if (introRef.current) {
+          gsap.fromTo(introRef.current.children, 
+            { opacity: 0, y: 50 },
+            { 
+              opacity: 1, y: 0, duration: 0.9, stagger: 0.15, ease: "power3.out",
+              scrollTrigger: {
+                trigger: introRef.current,
+                start: "top 80%",
+                toggleActions: "play none none reverse"
+              }
+            }
+          );
+        }
+      });
+    } else {
+      // 2. VERTICAL (Selected Work Layout)
+      // Approved entrance choreography:
+      // Header: y: 50 -> 0, opacity: 0 -> 1
+      // Cards: y: 80 -> 0, opacity: 0 -> 1, stagger: 0.15
+      // Media wrappers: scale: 1.05 -> 1
+      mm.add("all", () => {
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: wrapRef.current,
+            start: "top 75%",
+            toggleActions: "play none none reverse"
+          }
+        });
+
+        // Header entrance
+        if (introRef.current) {
+          gsap.set(introRef.current.children, { opacity: 0, y: 50 });
+          tl.to(introRef.current.children, {
+            opacity: 1, y: 0, duration: 0.8, stagger: 0.15, ease: "power3.out"
+          });
+        }
+
+        // Project Cards entrance
+        const projectCards = gsap.utils.toArray('.project-card-wrapper', trackRef.current);
+        if (projectCards.length > 0) {
+          gsap.set(projectCards, { opacity: 0, y: 80 });
+          
+          tl.to(projectCards, {
+            opacity: 1, 
+            y: 0, 
+            duration: 1.0, 
+            stagger: 0.15, 
+            ease: "power3.out"
+          }, "-=0.4");
+          
+          // Media wrapper scale settle: 1.05 -> 1
+          const images = gsap.utils.toArray('.project-image-target', trackRef.current);
+          if (images.length > 0) {
+            gsap.set(images, { scale: 1.05 });
+            tl.to(images, {
+              scale: 1,
+              duration: 1.0,
+              stagger: 0.15,
+              ease: "power2.out"
+            }, "-=0.9");
+          }
+        }
+      });
+    }
+
+    return () => mm.revert();
+  }, [displayedProjects.length, horizontal, prefersReducedMotion]);
 
   return (
     <section 
+      ref={wrapRef} 
       id="portfolio" 
-      className={`py-24 md:py-32 px-4 md:px-8 max-w-7xl mx-auto ${expanded ? '' : 'border-t border-white/5'} relative`}
+      className={`relative bg-slate-950 ${horizontal ? 'overflow-hidden' : ''}`}
     >
-      <div className="text-center max-w-2xl mx-auto mb-24 space-y-4">
-        {!expanded && (
-          <div className="text-indigo-400 text-sm font-semibold uppercase tracking-widest font-mono">
-            03 / Featured Work
+      <div 
+        ref={trackRef} 
+        className={
+          horizontal 
+          ? "flex md:h-[100dvh] w-full flex-row overflow-x-auto overflow-y-hidden md:overflow-visible snap-x snap-mandatory hide-scrollbar md:snap-none" 
+          : "flex flex-col w-full py-16 gap-32 md:gap-48"
+        }
+      >
+        {/* Intro Slide */}
+        <div className={horizontal ? "w-full md:w-[100vw] flex-shrink-0 flex items-center justify-center px-8 md:px-24 snap-center pt-32 pb-16 md:py-0" : "w-full max-w-7xl mx-auto px-4 md:px-8 text-center"}>
+          <div ref={introRef} className="max-w-2xl w-full mx-auto md:mx-0 text-center md:text-left">
+            <div className="text-indigo-400 text-sm font-semibold uppercase tracking-widest font-mono mb-4">
+              03 / Selected Work
+            </div>
+            <h2 className="text-4xl md:text-7xl font-display font-bold text-white leading-tight tracking-tighter mb-6">
+              Selected Work
+            </h2>
+            <p className="text-gray-400 font-light text-lg md:text-xl max-w-xl mx-auto md:mx-0 leading-relaxed">
+              Explore modern digital products built for speed, conversion, and premium presentation by Prime Digital.
+            </p>
+          </div>
+        </div>
+
+        {/* Project Slides */}
+        {displayedProjects.map((project, index) => (
+          <ProjectCard key={project.id} project={project} index={index} navigate={navigate} horizontal={horizontal} />
+        ))}
+        
+        {/* Transition Bridge Slide: Horizontal Journey Completes -> Introduces Process */}
+        {horizontal && (
+          <div className="portfolio-outro w-full md:w-[100vw] flex-shrink-0 flex items-center justify-center px-4 md:px-24 py-32 md:py-0 snap-center">
+            <div className="text-center max-w-2xl mx-auto px-6 py-12 rounded-3xl bg-slate-900/40 border border-white/10 backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-indigo-500/30 text-indigo-400 text-xs font-mono uppercase tracking-widest mb-6">
+                <span>What We Built</span>
+                <span>&rarr;</span>
+                <span>How We Build It</span>
+              </div>
+              <h3 className="text-3xl md:text-5xl font-display font-bold text-white mb-4">
+                From Concept to Code.
+              </h3>
+              <p className="text-gray-400 font-light text-base md:text-lg mb-8 max-w-md mx-auto">
+                Every exceptional project is produced through rigorous engineering and disciplined design strategy.
+              </p>
+              <div className="inline-flex flex-col items-center gap-2 text-xs font-mono text-gray-500 uppercase tracking-widest">
+                <span>Scroll down to enter Process</span>
+                <span className="w-5 h-8 rounded-full border border-white/20 flex items-start justify-center p-1">
+                  <span className="w-1 h-2 bg-indigo-400 rounded-full animate-bounce" />
+                </span>
+              </div>
+            </div>
           </div>
         )}
-        <h2 className="text-3xl md:text-5xl font-display font-bold text-white leading-tight">
-          {expanded ? "Premium Portfolio" : "Selected Case Studies"}
-        </h2>
-        <p className="text-gray-400 font-light text-base md:text-lg">
-          Explore modern digital products built for speed, conversion, and premium presentation by Prime Digital.
-        </p>
       </div>
 
-      <div className="space-y-32">
-        {displayedProjects.map((project, index) => (
-          <div key={project.id} className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-            
-            {/* Visual Centerpiece / Mockup */}
-            <div className={`lg:col-span-7 group relative ${index % 2 !== 0 ? 'lg:order-2' : ''}`}>
-              <div className="absolute -inset-4 bg-gradient-to-tr from-indigo-500/10 to-emerald-500/10 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
-              
-              <div className="relative rounded-xl overflow-hidden border border-white/10 bg-[#0F1322] shadow-[0_20px_40px_rgba(0,0,0,0.4)] group-hover:shadow-[0_30px_60px_rgba(0,0,0,0.7)] group-hover:border-indigo-500/30 transition-all duration-700 h-80 md:h-[500px] flex flex-col">
-                <div className="bg-[#121626] border-b border-white/5 px-4 py-3 flex items-center gap-2">
-                  <div className="flex gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-red-500/80 inline-block" />
-                    <span className="w-3 h-3 rounded-full bg-yellow-500/80 inline-block" />
-                    <span className="w-3 h-3 rounded-full bg-green-500/80 inline-block" />
-                  </div>
-                  <div className="mx-auto bg-slate-950/40 border border-white/5 rounded-md px-8 py-0.5 text-xs text-gray-500 font-mono tracking-wide">
-                    {project.title.toLowerCase().replace(/\s+/g, '-')}.com
-                  </div>
-                </div>
-                <div className="flex-1 relative overflow-hidden group-hover:shadow-[inset_0_0_30px_rgba(0,0,0,0.3)] transition-shadow duration-500 cursor-default">
-                  <img 
-                    src={`/screenshots/${project.id}.jpg`} 
-                    alt={`${project.title} Interface`}
-                    className="w-full h-full object-cover object-top transform transition-transform duration-700 group-hover:scale-[1.03] group-hover:brightness-105"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Case Study Details */}
-            <div className={`lg:col-span-5 text-left space-y-8 ${index % 2 !== 0 ? 'lg:order-1' : ''}`}>
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold tracking-wider text-emerald-400 mb-4">
-                  <Sparkles size={12} />
-                  <span>{project.industry}</span>
-                </div>
-                <h3 className="text-3xl md:text-4xl font-display font-bold text-white mb-2">
-                  {project.title}
-                </h3>
-              </div>
-
-              <div className="space-y-6">
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-widest text-indigo-400 mb-2">The Problem</h4>
-                  <p className="text-gray-300 font-light text-sm leading-relaxed">{project.problem}</p>
-                </div>
-                <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-widest text-emerald-400 mb-2">The Solution</h4>
-                  <p className="text-gray-300 font-light text-sm leading-relaxed">{project.solution}</p>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-widest text-white mb-3">Key Features</h4>
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {project.features.map(feature => (
-                    <li key={feature} className="text-gray-400 text-sm flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 inline-block" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-widest text-white mb-3">Technologies</h4>
-                <div className="flex flex-wrap gap-2">
-                  {project.tech.map((tech) => (
-                    <span key={tech} className="px-3 py-1 rounded-full glass-panel border-white/5 text-xs text-indigo-300 font-mono">
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-4 flex flex-wrap gap-4 border-t border-white/5 mt-8">
-                <a
-                  href={project.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold tracking-wide text-white bg-indigo-600 hover:bg-emerald-500 transition-all duration-300 shadow-md group"
-                >
-                  Live Demo
-                  <ExternalLink size={16} className="transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                </a>
-                
-                <Link
-                  to={`/case-study/${project.id}`}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold tracking-wide text-gray-300 bg-transparent border border-white/20 hover:border-emerald-400 hover:text-emerald-400 transition-all duration-300 group"
-                >
-                  Case Study
-                  <FileText size={16} className="transform group-hover:scale-110 transition-transform" />
-                </Link>
-
-                <a
-                  href={project.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold tracking-wide text-white bg-white/5 border border-white/10 hover:bg-white/10 transition-all duration-300 group"
-                >
-                  GitHub
-                  <svg className="text-white group-hover:text-white transition-colors" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-                    <path d="M9 18c-4.51 2-5-2-7-2" />
-                  </svg>
-                </a>
-              </div>
-            </div>
-
+      {/* Fixed Progress Indicator (Desktop Only, Horizontal Only) */}
+      {horizontal && (
+        <div className="hidden md:flex absolute bottom-8 left-8 right-8 justify-between items-center z-50 pointer-events-none mix-blend-difference text-white">
+          <div className="font-mono text-sm tracking-widest">
+            {String(activeIndex + 1).padStart(2, '0')} / {String(displayedProjects.length + 2).padStart(2, '0')}
           </div>
-        ))}
-      </div>
-
-      {!expanded && (
-        <div className="mt-24 text-center">
-          <Link to="/portfolio" className="inline-flex items-center justify-center px-8 py-3 text-sm font-semibold tracking-wide text-white rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all duration-300">
-            View Full Portfolio
-          </Link>
+          <div className="text-xs uppercase tracking-widest font-mono">
+            Scroll to explore
+          </div>
         </div>
       )}
     </section>
+  );
+}
+
+// Sub-component for individual project to handle complex Spatial Assembly interaction
+function ProjectCard({ project, index, navigate, horizontal }) {
+  const [isHovered, setIsHovered] = useState(false);
+  const [isClicking, setIsClicking] = useState(false);
+  const prefersReducedMotion = useReducedMotion();
+
+  const handleInteraction = () => {
+    setIsClicking(true);
+    // Wait for the spatial assembly "explosion" animation before navigating
+    setTimeout(() => {
+      navigate(`/case-study/${project.id}`);
+    }, 800); 
+  };
+
+  return (
+    <div className={`project-card-wrapper ${horizontal ? "w-[90vw] md:w-[85vw] lg:w-[70vw] flex-shrink-0 flex items-center justify-center px-4 md:px-12 h-full snap-center py-16 md:py-0" : "w-full max-w-7xl mx-auto px-4 md:px-8 flex flex-col justify-center"}`}>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-16 items-center w-full">
+        
+        {/* Text Side */}
+        <div className="md:col-span-5 order-2 md:order-1 flex flex-col space-y-8">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 text-xs font-mono tracking-wider text-gray-400 mb-6">
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <span className="w-1 h-1 rounded-full bg-white/50" />
+              <span>{project.industry}</span>
+            </div>
+            <h3 className="text-4xl md:text-5xl font-display font-bold text-white mb-4 leading-tight">
+              {project.title}
+            </h3>
+            <p className="text-gray-400 font-light leading-relaxed">
+              {project.solution}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {project.tech.map((tech) => (
+              <span key={tech} className="px-3 py-1 rounded-sm bg-white/5 text-xs text-gray-400 font-mono">
+                {tech}
+              </span>
+            ))}
+          </div>
+
+          {/* Restored Project Links for Content Integrity */}
+          <div className="flex items-center gap-6 pt-4">
+            <a 
+              href={project.url} 
+              target="_blank" 
+              rel="noreferrer"
+              className="text-sm font-semibold text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1"
+            >
+              Live Demo <ArrowRight size={14} />
+            </a>
+            {project.github && (
+              <a 
+                href={project.github} 
+                target="_blank" 
+                rel="noreferrer"
+                className="text-sm font-semibold text-gray-400 hover:text-white transition-colors flex items-center gap-1"
+              >
+                GitHub <ArrowRight size={14} />
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Visual Side (Spatial Assembly Target) */}
+        <div className="md:col-span-7 order-1 md:order-2">
+          <div 
+            className="relative w-full aspect-[4/3] md:aspect-[16/10] cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-indigo-500 rounded-2xl"
+            style={{ perspective: '1200px' }}
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+            onClick={handleInteraction}
+            onFocus={() => setIsHovered(true)}
+            onBlur={() => setIsHovered(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleInteraction();
+              }
+            }}
+            tabIndex={0}
+            role="button"
+            aria-label={`View Case Study for ${project.title}`}
+          >
+            {/* The spatial assembly layers. If reduced motion or mobile, just show flat. */}
+            <motion.div 
+              className="absolute inset-0 w-full h-full"
+              style={{ transformStyle: 'preserve-3d' }}
+              animate={
+                prefersReducedMotion ? {} : 
+                isClicking ? {
+                  scale: 1.5,
+                  opacity: 0,
+                  transition: { duration: 0.8, ease: "easeInOut" }
+                } : {}
+              }
+            >
+              
+              {/* Layer 1: Base Shadow/Glow */}
+              <motion.div
+                className="absolute inset-0 bg-indigo-500/20 blur-2xl rounded-2xl"
+                animate={!prefersReducedMotion && (isHovered || isClicking) ? { translateZ: -100, opacity: 0.5 } : { translateZ: 0, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 100, damping: 20 }}
+              />
+
+              {/* Layer 2: Wireframe/Border */}
+              <motion.div
+                className="absolute inset-0 border border-white/20 rounded-2xl bg-black/40"
+                animate={!prefersReducedMotion && (isHovered || isClicking) ? { translateZ: -50, scale: 0.95 } : { translateZ: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+              />
+
+              {/* Layer 3: The Image */}
+              <motion.div
+                className="absolute inset-0 rounded-2xl overflow-hidden shadow-2xl"
+                animate={!prefersReducedMotion && (isHovered || isClicking) ? { translateZ: 50, scale: 1.05 } : { translateZ: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 150, damping: 20 }}
+              >
+                <img 
+                  src={`/screenshots/${project.id}.jpg`} 
+                  alt={project.title}
+                  className="project-image-target w-full h-full object-cover object-top"
+                  loading="lazy"
+                />
+                
+                {/* Overlay text on hover */}
+                <motion.div 
+                  className="absolute inset-0 bg-black/40 flex items-center justify-center backdrop-blur-sm"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: isHovered && !isClicking ? 1 : 0 }}
+                >
+                  <span className="px-6 py-3 bg-white text-black font-semibold rounded-full tracking-wide">
+                    {isClicking ? 'Opening...' : 'View Case Study'}
+                  </span>
+                </motion.div>
+              </motion.div>
+
+            </motion.div>
+          </div>
+        </div>
+
+      </div>
+    </div>
   );
 }

@@ -16,7 +16,7 @@ export default function Layout() {
       <Navbar />
       
       {/* Page Content */}
-      <main className="w-full flex-grow">
+      <main className="w-full flex-grow relative z-10">
         <Outlet />
       </main>
       

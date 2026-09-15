@@ -1,10 +1,57 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Mail, Send, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export default function Contact({ expanded = false }) {
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [validationError, setValidationError] = useState('');
   const [sent, setSent] = useState(false);
+  
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion || !containerRef.current) return;
+
+    let mm = gsap.matchMedia();
+
+    mm.add("all", () => {
+      const leftContent = containerRef.current.querySelector('.contact-left-content');
+      const rightForm = containerRef.current.querySelector('.contact-right-form');
+
+      if (!leftContent || !rightForm) return;
+
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: "top 80%",
+          toggleActions: "play none none reverse"
+        }
+      });
+
+      gsap.set(leftContent.children, { opacity: 0, y: 20 });
+      gsap.set(rightForm, { opacity: 0, y: 20 });
+
+      tl.to(leftContent.children, {
+        opacity: 1,
+        y: 0,
+        duration: 0.7,
+        stagger: 0.1,
+        ease: "power2.out"
+      })
+      .to(rightForm, {
+        opacity: 1,
+        y: 0,
+        duration: 0.7,
+        ease: "power2.out"
+      }, "-=0.5");
+    });
+
+    return () => mm.revert();
+  }, []);
 
   const validateForm = () => {
     if (!formData.name.trim()) return "Please enter your name or company.";
@@ -71,12 +118,13 @@ export default function Contact({ expanded = false }) {
   return (
     <section 
       id="contact" 
+      ref={containerRef}
       className={`py-24 md:py-32 px-4 md:px-8 max-w-7xl mx-auto ${expanded ? '' : 'border-t border-white/5'} relative`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-start">
         
         {/* Left Side Info */}
-        <div className="lg:col-span-5 text-left space-y-8">
+        <div className="contact-left-content lg:col-span-5 text-left space-y-8">
           {!expanded && (
             <div className="text-indigo-400 text-sm font-semibold uppercase tracking-widest font-mono">
               06 / Contact
@@ -128,7 +176,7 @@ export default function Contact({ expanded = false }) {
         </div>
 
         {/* Right Side Form */}
-        <div className="lg:col-span-7 w-full z-10">
+        <div className="contact-right-form lg:col-span-7 w-full z-10">
           <div className="glass-panel border-white/5 rounded-3xl p-8 md:p-12 shadow-2xl relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl" />
             

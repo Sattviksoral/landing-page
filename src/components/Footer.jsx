@@ -23,11 +23,11 @@ export default function Footer() {
         <div className="space-y-4">
           <h4 className="text-white font-semibold font-display tracking-wide">Quick Links</h4>
           <nav className="flex flex-col gap-2">
+            <Link to="/about" className="text-sm text-gray-400 hover:text-indigo-400 transition-colors">About</Link>
             <Link to="/services" className="text-sm text-gray-400 hover:text-indigo-400 transition-colors">Services</Link>
             <Link to="/portfolio" className="text-sm text-gray-400 hover:text-indigo-400 transition-colors">Portfolio</Link>
             <Link to="/process" className="text-sm text-gray-400 hover:text-indigo-400 transition-colors">Process</Link>
             <Link to="/pricing" className="text-sm text-gray-400 hover:text-indigo-400 transition-colors">Pricing</Link>
-            <Link to="/about" className="text-sm text-gray-400 hover:text-indigo-400 transition-colors">About Us</Link>
           </nav>
         </div>
 
